@@ -4,6 +4,7 @@ console.log("🔧 [BACKGROUND] Service worker started/restarted");
 let linkedinWindowId = null;
 let linkedinTabId = null;
 let latestPostCount = 0;
+let activationListenerAttached = false;
 
 chrome.action.onClicked.addListener(() => {
   console.log("🖱️ [BACKGROUND] Extension icon clicked - starting process");
@@ -13,8 +14,8 @@ chrome.action.onClicked.addListener(() => {
     const primaryDisplay =
       displays.find((display) => display.isPrimary) || displays[0];
     const screenWidth = primaryDisplay.bounds.width;
-    const windowWidth = 100;
-    const windowHeight = 100;
+    const windowWidth = 200;
+    const windowHeight = 200;
 
     // Position at top-right corner - very top so it's always visible
     const leftPosition = screenWidth - windowWidth - 50; // 20px margin from right edge
@@ -27,7 +28,7 @@ chrome.action.onClicked.addListener(() => {
     // Create the popup window
     chrome.windows.create(
       {
-        url: "https://www.linkedin.com",
+        url: "https://www.linkedin.com/?mlp=1",
         type: "popup",
         width: windowWidth,
         height: windowHeight,
@@ -61,6 +62,10 @@ chrome.action.onClicked.addListener(() => {
 
                 // Broadcast that popup exists (initial count 0)
                 broadcastPopupState({ exists: true, count: latestPostCount });
+
+                // Ensure the LinkedIn tab activates its content-script auto-scroll
+                tryActivateAutoScrollWithRetries(linkedinTabId);
+                attachActivationOnUpdatedListener();
 
                 // Tell the LinkedIn tab to activate its auto-scroll logic explicitly
                 try {
@@ -297,4 +302,36 @@ function broadcastPopupState(state) {
   } catch (e) {
     console.warn("[BACKGROUND] broadcastPopupState error:", e);
   }
+}
+
+// Helper: retry activation send to guard against early send before content.js is ready
+function tryActivateAutoScrollWithRetries(tabId) {
+  const maxTries = 8;
+  const delayMs = 300;
+  let tries = 0;
+  const tick = () => {
+    tries++;
+    try {
+      chrome.tabs.sendMessage(tabId, { action: "activateAutoScroll" }, () => {
+        // Even if this errors (no receiver), we keep retrying a few times
+      });
+    } catch (_) {
+      // ignore
+    }
+    if (tries < maxTries) setTimeout(tick, delayMs);
+  };
+  tick();
+}
+
+// Helper: one-time attachment to send activation when the LinkedIn popup tab finishes loading
+function attachActivationOnUpdatedListener() {
+  if (activationListenerAttached) return;
+  activationListenerAttached = true;
+  chrome.tabs.onUpdated.addListener(function onUpdated(tabId, changeInfo, tab) {
+    if (!linkedinTabId) return;
+    if (tabId !== linkedinTabId) return;
+    if (changeInfo.status === "complete") {
+      tryActivateAutoScrollWithRetries(tabId);
+    }
+  });
 }

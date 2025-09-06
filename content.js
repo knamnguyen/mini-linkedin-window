@@ -8,6 +8,31 @@ let countdownOverlay = null;
 let countdownInterval = null;
 let autoScrollActivated = false; // Only start when background explicitly activates
 
+// Inject CSS to hide both vertical and horizontal scrollbars while keeping scroll functional
+function injectHideScrollbarsIfNeeded() {
+  if (document.getElementById("mlp-hide-scrollbars")) return;
+  const style = document.createElement("style");
+  style.id = "mlp-hide-scrollbars";
+  style.textContent = `
+    /* WebKit-based (Chrome, Safari, Edge Chromium) */
+    *::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+    html::-webkit-scrollbar, body::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }
+    /* Firefox */
+    html, body, * { scrollbar-width: none !important; }
+    /* Legacy IE/Edge */
+    html, body, * { -ms-overflow-style: none !important; }
+  `;
+  (document.head || document.documentElement).appendChild(style);
+}
+
+// Early hide: if query flag present (popup load), hide immediately at document_start to avoid flashes
+try {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("mlp") === "1") {
+    injectHideScrollbarsIfNeeded();
+  }
+} catch (_) {}
+
 // Function to count fie-impression-container elements
 function countImpressionContainers() {
   const containers = document.querySelectorAll(".fie-impression-container");
@@ -393,6 +418,8 @@ setTimeout(() => {
     window.location.pathname.includes("/feed")
   ) {
     console.log("LinkedIn feed detected, waiting for posts to load");
+    // Ensure scrollbars are hidden in popup flow
+    injectHideScrollbarsIfNeeded();
     waitForPostsToLoad();
   } else {
     console.log("Not on LinkedIn feed, skipping auto-scroll");
@@ -428,6 +455,7 @@ chrome.runtime.onMessage.addListener((message) => {
   if (message && message.action === "activateAutoScroll") {
     autoScrollActivated = true;
     console.log("[AUTO] Activation received from background");
+    injectHideScrollbarsIfNeeded();
     // If we're already on feed, kick off load wait immediately
     if (
       window.location.pathname === "/feed/" ||
