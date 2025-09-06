@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Mini LinkedIn Window",
+  "description": "Opens a tiny popup window to LinkedIn",
+  "version": "1.0",
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "permissions": ["windows", "tabs", "alwaysOnTopWindows", "system.display"],
+  "host_permissions": ["https://www.linkedin.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.linkedin.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["<all_urls>"],
+      "js": ["universal-widget.js"],
+      "run_at": "document_idle",
+      "exclude_matches": ["https://www.linkedin.com/*"]
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
